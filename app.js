@@ -6,7 +6,7 @@
 // Multi-Vendor Tracking & Campus Stalls Directory
 // -------------------------------------------------------------
 
-const TARGET_KG = 300.0;
+const TARGET_KG = 175.0;
 const STORAGE_KEY = 'uco.records.v2';
 const VENDORS_STORAGE_KEY = 'uco.vendors.v2';
 const ENDPOINT_KEY = 'uco.cloud_endpoint';
@@ -888,7 +888,7 @@ function updateUI() {
   progressFillEl.style.width = `${pct}%`;
   percentBadgeEl.textContent = `${pct.toFixed(1)}%`;
   remainingTextEl.textContent = `${remaining.toFixed(2)} kg left`;
-  paceTextEl.textContent = roundedTotal > 0 ? `Target: Week 8` : `Ready`;
+  paceTextEl.textContent = roundedTotal > 0 ? `Target: Week 9` : `Ready`;
 
   // CS Metrics
   const imp = calcImpact(roundedTotal);
