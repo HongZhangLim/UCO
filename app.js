@@ -881,9 +881,9 @@ function updateUI() {
   // Older cached records may store weight as a string; one bad value must not break the map
   records.forEach(r => { r.kg = Number(r.kg) || 0; });
   const total = records.reduce((sum, r) => sum + Number(r.kg), 0);
-  const roundedTotal = Math.round(total * 10) / 10;
+  const roundedTotal = Math.round(total * 100) / 100;
   const pct = Math.min(100, Math.round((roundedTotal / TARGET_KG) * 1000) / 10);
-  const remaining = Math.max(0, Math.round((TARGET_KG - roundedTotal) * 10) / 10);
+  const remaining = Math.max(0, Math.round((TARGET_KG - roundedTotal) * 100) / 100);
 
   // Dynamic Island
   totalKgEl.textContent = roundedTotal.toFixed(2);
@@ -907,7 +907,7 @@ function updateUI() {
 
   // Leaderboard
   const sortedLocations = [...UM_LOCATIONS]
-    .map(loc => ({ ...loc, total: Math.round((locationTotals[loc.id] || 0) * 10) / 10 }))
+    .map(loc => ({ ...loc, total: Math.round((locationTotals[loc.id] || 0) * 100) / 100 }))
     .sort((a, b) => b.total - a.total);
 
   leaderboardListEl.innerHTML = sortedLocations
