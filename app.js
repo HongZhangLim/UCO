@@ -1127,7 +1127,7 @@ function updateUI() {
       `;
 
       marker.unbindPopup();
-      marker.bindPopup(popupContent, { maxWidth: 300, minWidth: 250, closeButton: false, className: 'uco-popup' });
+      marker.bindPopup(popupContent, { maxWidth: 300, minWidth: 250, closeButton: false, className: 'uco-popup', autoPan: false });
     }
   });
   declutterLabels();
@@ -1211,6 +1211,23 @@ function initMap() {
     maxZoom: 19
   }).addTo(map);
   map.attributionControl.setPrefix(false);
+
+  // Centre every opened popup in the free space between the floating header and the dock
+  map.on('popupopen', e => {
+    setTimeout(() => {
+      const el = e.popup.getElement();
+      if (!el) return;
+      const island = $('#island'), dock = $('#bottomDock');
+      const top = (island ? island.getBoundingClientRect().bottom : 0) + 12;
+      const bottom = map.getSize().y - (dock ? dock.getBoundingClientRect().top : map.getSize().y) + 12;
+      const size = map.getSize();
+      const h = el.offsetHeight + 14; // popup + tip
+      const freeH = size.y - top - bottom;
+      const targetY = top + Math.max(0, (freeH - h) / 2) + h;
+      const pt = map.latLngToContainerPoint(e.popup.getLatLng());
+      map.panBy([pt.x - size.x / 2, pt.y - targetY], { animate: true, duration: 0.35 });
+    }, 0);
+  });
   map.on('zoomend moveend', declutterLabels);
 
   // Add markers for all UM Locations
