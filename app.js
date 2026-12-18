@@ -884,10 +884,10 @@ function updateUI() {
   const remaining = Math.max(0, Math.round((TARGET_KG - roundedTotal) * 10) / 10);
 
   // Dynamic Island
-  totalKgEl.textContent = roundedTotal.toFixed(1);
+  totalKgEl.textContent = roundedTotal.toFixed(2);
   progressFillEl.style.width = `${pct}%`;
   percentBadgeEl.textContent = `${pct.toFixed(1)}%`;
-  remainingTextEl.textContent = `${remaining.toFixed(1)} kg left`;
+  remainingTextEl.textContent = `${remaining.toFixed(2)} kg left`;
   paceTextEl.textContent = roundedTotal > 0 ? `Target: Week 8` : `Ready`;
 
   // CS Metrics
@@ -917,7 +917,7 @@ function updateUI() {
           <span class="rank-badge">${idx + 1}</span>
           <span class="board-name">${l.code}</span>
         </div>
-        <span class="board-kg">${l.total.toFixed(1)} kg</span>
+        <span class="board-kg">${l.total.toFixed(2)} kg</span>
       </li>
     `).join('');
 
@@ -936,10 +936,10 @@ function updateUI() {
           <div class="activity-thumb" style="display:grid;place-items:center;color:#8E8E93;font-size:10px;font-weight:600;">NO PIC</div>
         `}
         <div class="activity-detail">
-          <span class="activity-title">${loc.code}${escapeHtml(vendorLabel)} · ${r.kg.toFixed(1)} kg</span>
+          <span class="activity-title">${loc.code}${escapeHtml(vendorLabel)} · ${r.kg.toFixed(2)} kg</span>
           <span class="activity-meta">${escapeHtml(r.collector)} · ${dateStr} ${r.notes ? '· ' + escapeHtml(r.notes) : ''}</span>
         </div>
-        <span class="activity-kg">+${r.kg.toFixed(1)}</span>
+        <span class="activity-kg">+${r.kg.toFixed(2)}</span>
         <button type="button" class="activity-delete-btn" data-delete-id="${r.id}" title="Delete record" aria-label="Delete record">×</button>
       </li>
     `;
@@ -996,7 +996,7 @@ function updateUI() {
         const lbl = el.querySelector('.marker-label');
         if (total > 0) {
           dot.classList.add('active');
-          lbl.textContent = `${loc.code} · ${total.toFixed(1)}kg`;
+          lbl.textContent = `${loc.code} · ${total.toFixed(2)}kg`;
         } else {
           dot.classList.remove('active');
           lbl.textContent = loc.code;
@@ -1030,7 +1030,7 @@ function updateUI() {
         <div style="min-width:200px;">
           <div class="map-popup-title">${popupTitle}</div>
           <div style="font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px;">
-            ${total.toFixed(1)} kg collected
+            ${total.toFixed(2)} kg collected
           </div>
           ${vendorsHtml}
           <div class="map-popup-actions">
