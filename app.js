@@ -878,6 +878,8 @@ function setVendorStatusChip(status) {
 
 // UI Metrics & Feeds Update
 function updateUI() {
+  // Older cached records may store weight as a string; one bad value must not break the map
+  records.forEach(r => { r.kg = Number(r.kg) || 0; });
   const total = records.reduce((sum, r) => sum + Number(r.kg), 0);
   const roundedTotal = Math.round(total * 10) / 10;
   const pct = Math.min(100, Math.round((roundedTotal / TARGET_KG) * 1000) / 10);
@@ -909,7 +911,7 @@ function updateUI() {
     .sort((a, b) => b.total - a.total);
 
   leaderboardListEl.innerHTML = sortedLocations
-    .filter(l => l.total > 0 || l.type === 'residential')
+    .filter(l => l.total > 0)
     .slice(0, 13)
     .map((l, idx) => `
       <li class="board-item">
@@ -921,20 +923,14 @@ function updateUI() {
       </li>
     `).join('');
 
-  // Activity List with Photo Proof Thumbnails & Vendor Attribution
+  // Activity List with Vendor Attribution
   activityListEl.innerHTML = [...records].reverse().slice(0, 15).map(r => {
     const loc = LOCATIONS_MAP[r.locationId] || { code: r.locationId };
     const dateStr = new Date(r.timestamp).toLocaleDateString('en-MY', { month: 'short', day: 'numeric' });
-    const hasPhoto = !!r.photo;
     const vendorLabel = r.vendorName ? ` · ${r.vendorName}` : '';
 
     return `
       <li class="activity-item">
-        ${hasPhoto ? `
-          <img src="${r.photo}" class="activity-thumb" alt="Proof" data-photo-id="${r.id}" title="Tap to expand proof">
-        ` : `
-          <div class="activity-thumb" style="display:grid;place-items:center;color:#8E8E93;font-size:10px;font-weight:600;">NO PIC</div>
-        `}
         <div class="activity-detail">
           <span class="activity-title">${loc.code}${escapeHtml(vendorLabel)} · ${r.kg.toFixed(2)} kg</span>
           <span class="activity-meta">${escapeHtml(r.collector)} · ${dateStr} ${r.notes ? '· ' + escapeHtml(r.notes) : ''}</span>
