@@ -869,31 +869,57 @@ function weekRangeLabel(n) {
 // Weight scale: grey (none) -> light -> deep green as the weight gets heavier
 function weightT(kg, max) { return Math.max(0, Math.min(1, kg / (max || 1))); }
 function weightFill(t) { return `rgba(36, 138, 61, ${(0.14 + 0.86 * t).toFixed(2)})`; }
+// Badges behind text keep a capped tint so the dark label is always readable and identical on every row
+function badgeFill(t) { return `rgba(36, 138, 61, ${(0.10 + 0.26 * t).toFixed(2)})`; }
 
-// ---- Gauges ----
-const RING_LEN = 2 * Math.PI * 26;
+// ---- Goal ring + impact pictograms ----
 const GOAL_LEN = 2 * Math.PI * 52;
-function setRing(prefix, frac, pctText, len = RING_LEN) {
-  const ring = $('#' + prefix + 'Ring');
-  const pct = $('#' + prefix + 'Pct');
+function setGoalRing(frac, pctText) {
+  const ring = $('#goalRing');
+  const pct = $('#goalPct');
   if (!ring) return;
-  const f = Math.max(0, Math.min(1, frac));
-  ring.style.strokeDasharray = len;
-  ring.style.strokeDashoffset = len * (1 - f);
+  ring.style.strokeDasharray = GOAL_LEN;
+  ring.style.strokeDashoffset = GOAL_LEN * (1 - Math.max(0, Math.min(1, frac)));
   if (pct) pct.textContent = pctText;
 }
+// One row of icons: `count` can be fractional (the last icon is clipped to the remainder)
+function pictoHtml(symbol, count, w, h, max = 120, minFrac = 0.04) {
+  const full = Math.min(Math.floor(count), max);
+  const frac = count - Math.floor(count);
+  let html = '';
+  for (let i = 0; i < full; i++) html += `<svg class="picto" width="${w}" height="${h}"><use href="#${symbol}"/></svg>`;
+  if (frac >= minFrac && full < max) {
+    html += `<span class="picto-part" style="width:${(w * frac).toFixed(1)}px;height:${h}px"><svg class="picto" width="${w}" height="${h}"><use href="#${symbol}"/></svg></span>`;
+  }
+  return html;
+}
+function pictogram(el, symbol, count, w, h) { if (el) el.innerHTML = pictoHtml(symbol, count, w, h); }
 function renderImpactGauges(total, imp) {
+  const sub = $('#progressSubtitle');
+  if (sub) {
+    if (records.length) {
+      const ts = records.map(r => r.timestamp);
+      const fmt = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      const w1 = weekOf(Math.min(...ts)), w2 = weekOf(Math.max(...ts));
+      sub.textContent = `${w1 != null && w2 != null ? `Weeks ${w1}–${w2} · ` : ''}${fmt(Math.min(...ts))} – ${fmt(Math.max(...ts))} ${new Date(Math.max(...ts)).getFullYear()}`;
+    } else sub.textContent = 'No pickups yet';
+  }
   const goal = total / TARGET_KG;
-  setRing('goal', goal, `${Math.round(goal * 100)}%`, GOAL_LEN);
+  setGoalRing(goal, `${Math.round(goal * 100)}%`);
   $('#goalKg').textContent = total.toFixed(2);
   const delta = total - TARGET_KG;
   $('#goalDelta').textContent = delta >= 0 ? `${delta.toFixed(2)} kg over goal` : `${(-delta).toFixed(2)} kg to go`;
-  setRing('co2', goal, `${Math.round(goal * 100)}%`);
-  setRing('bio', imp.bio / 200, `${Math.round((imp.bio / 200) * 100)}%`);
-  const pools = imp.waterKl / 2500; // Olympic pool = 2,500 kL
-  setRing('water', goal, pools >= 1 ? `${Math.round(pools)}×` : `${Math.round(pools * 100)}%`);
-  const note = $('#impactNote');
-  if (note) note.textContent = `CO₂e = kg × 2.85 · Biodiesel ring = share of a 200 L drum · Water ring = share of the goal, ≈ ${Math.round(pools)} Olympic pools`;
+
+  const pools = imp.waterKl / 2500;       // Olympic pool = 2,500 kL
+  const trees = imp.co2 / 21;             // one tree absorbs ~21 kg CO2 a year
+  const tanks = imp.bio / 50;             // one car tank ~ 50 L
+  const set = (id, t) => { const e = $('#' + id); if (e) e.textContent = t; };
+  set('waterEq', `≈ ${Math.round(pools)} Olympic swimming pools`);
+  set('co2Eq', `≈ what ${Math.round(trees)} trees absorb in a year`);
+  set('bioEq', `≈ ${tanks.toFixed(1)} full car tanks`);
+  pictogram($('#waterPictos'), 'i-pool', pools, 26, 13);
+  pictogram($('#co2Pictos'), 'i-tree', trees, 14, 17);
+  pictogram($('#bioPictos'), 'i-fuel', tanks, 18, 21);
 }
 
 // ---- Weekly bars (Week 3 - Week 9, break excluded) ----
@@ -910,10 +936,14 @@ function renderWeeklyChart() {
   });
   const weeks = [];
   for (let n = FIRST_WEEK; n <= lastWeek; n++) weeks.push({ n, kg: totals[n] || 0 });
-  const CHART_H = 112;
+  const metCount = weeks.filter(w => w.kg >= WEEKLY_PACE).length;
+  const paceText = $('#weekPaceText'), paceDots = $('#paceDots');
+  if (paceText) paceText.textContent = `${metCount} of ${weeks.length} weeks at 25 kg pace`;
+  if (paceDots) paceDots.innerHTML = weeks.map(w => `<i class="${w.kg >= WEEKLY_PACE ? 'on' : ''}"></i>`).join('');
+  const CHART_H = 200;
   const max = Math.max(...weeks.map(w => w.kg), WEEKLY_PACE * 1.15);
   const pacePx = Math.round((WEEKLY_PACE / max) * CHART_H);
-  el.innerHTML = `<div class="pace-line" style="bottom:${pacePx + 38}px"></div>` + weeks.map(w => {
+  el.innerHTML = `<div class="pace-line" style="bottom:${pacePx + 38}px"><span>25</span></div>` + weeks.map(w => {
     const h = w.kg > 0 ? Math.max(4, Math.round((w.kg / max) * CHART_H)) : 3;
     const met = w.kg >= WEEKLY_PACE;
     return `<div class="week-col${w.kg ? '' : ' empty'}${met ? ' met' : ''}">
@@ -923,6 +953,27 @@ function renderWeeklyChart() {
       <span class="week-date">${new Date(weekStartMs(w.n)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
     </div>`;
   }).join('');
+}
+
+// ---- Colleges donut: each college's share of everything collected ----
+function renderDonut(list, total) {
+  const svg = $('#donutSvg'), legend = $('#donutLegend');
+  if (!svg || !legend) return;
+  $('#donutTotal').textContent = total.toFixed(2);
+  const R = 46, C = 2 * Math.PI * R, GAP = 2.5;
+  let offset = 0;
+  const color = i => `rgba(36, 138, 61, ${Math.max(0.2, 1 - i * 0.13).toFixed(2)})`;
+  svg.innerHTML = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="rgba(118,118,128,0.12)" stroke-width="14"/>` +
+    list.map((l, i) => {
+      const len = (l.total / total) * C;
+      const seg = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${color(i)}" stroke-width="14"
+        stroke-dasharray="${Math.max(0, len - GAP).toFixed(2)} ${(C - Math.max(0, len - GAP)).toFixed(2)}"
+        stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 60 60)"/>`;
+      offset += len;
+      return seg;
+    }).join('');
+  legend.innerHTML = list.map((l, i) =>
+    `<li><i style="background:${color(i)}"></i><span>${l.code}</span><b>${Math.round((l.total / total) * 100)}%</b></li>`).join('');
 }
 
 // ---- Records (grouped by week, weight badge on every row) ----
@@ -956,8 +1007,9 @@ function renderRecords() {
         const stall = r.vendorName ? ` · ${escapeHtml(r.vendorName)}` : '';
         const note = r.notes && !/^Week \d+ collection$/.test(r.notes) ? ` · ${escapeHtml(r.notes)}` : '';
         return `<li class="rec-row">
-          <div class="kg-badge${t > 0.5 ? ' strong' : ''}" style="background:${weightFill(t)}"><b>${r.kg.toFixed(2)}</b><small>kg</small></div>
+          <div class="kg-badge" style="background:${badgeFill(t)}"><b>${r.kg.toFixed(2)}</b><small>kg</small></div>
           <div class="rec-main"><span class="rec-title">${loc.code}${stall}</span><span class="rec-meta">${escapeHtml(r.collector || '')} · ${date}${note}</span></div>
+          <div class="rec-cans" title="1 can = 5 kg">${pictoHtml('i-can', r.kg / 5, 12, 15, 6, 0.3)}</div>
         </li>`;
       }).join('')}</ul>
     </section>`;
@@ -1014,6 +1066,7 @@ function updateUI() {
     `).join('') || '<li class="empty-state">No collections yet</li>';
 
   renderRecords();
+  renderDonut(sortedLocations.filter(l => l.total > 0), total);
 
   // Map Markers & Popups Update
   UM_LOCATIONS.forEach(loc => {
@@ -1025,14 +1078,19 @@ function updateUI() {
         const dot = el.querySelector('.marker-dot');
         const lbl = el.querySelector('.marker-label');
         const t = weightT(total, Math.max(...Object.values(locationTotals), 1));
+        const size = total > 0 ? Math.round(14 + 18 * t) : 12;
+        dotSizes[loc.id] = size;
+        dot.style.width = dot.style.height = size + 'px';
+        dot.style.marginTop = (8 - size / 2) + 'px';
+        lbl.style.setProperty('--r', size / 2 + 'px');
         if (total > 0) {
           dot.classList.add('active');
           dot.style.background = weightFill(Math.max(0.35, t));
-          lbl.textContent = `${loc.code} · ${total.toFixed(2)} kg`;
+          lbl.innerHTML = `<b>${loc.code}</b> <span>${total.toFixed(2)} kg</span>`;
         } else {
           dot.classList.remove('active');
           dot.style.background = '';
-          lbl.textContent = loc.code;
+          lbl.innerHTML = `<b>${loc.code}</b>`;
         }
       }
 
@@ -1075,6 +1133,7 @@ function updateUI() {
 // Hide map labels that would overlap each other. Dots always stay visible; labels are
 // placed in priority order (most oil collected first) and dropped if they collide.
 let lastLocationTotals = {};
+const dotSizes = {};
 function declutterLabels() {
   if (!map) return;
   const zoom = map.getZoom();
@@ -1085,11 +1144,12 @@ function declutterLabels() {
     const lbl = el.querySelector('.marker-label');
     if (!lbl) return null;
     const pt = map.latLngToContainerPoint(m.getLatLng());
-    return { lbl, pt, total: lastLocationTotals[loc.id] || 0 };
+    return { id: loc.id, lbl, pt, total: lastLocationTotals[loc.id] || 0 };
   }).filter(Boolean);
 
   // Every dot is an obstacle (for labels of OTHER pins); owner stops a label colliding with its own dot
-  const placed = items.map((i, idx) => ({ owner: idx, x1: i.pt.x - 9, y1: i.pt.y - 9, x2: i.pt.x + 9, y2: i.pt.y + 9 }));
+  const radius = i => (dotSizes[i.id] || 12) / 2 + 3;
+  const placed = items.map((i, idx) => { const r = radius(i); return { owner: idx, x1: i.pt.x - r, y1: i.pt.y - r, x2: i.pt.x + r, y2: i.pt.y + r }; });
   items.forEach((i, idx) => { i.idx = idx; });
   const hit = (a, b) => a.x1 < b.x2 + 4 && a.x2 > b.x1 - 4 && a.y1 < b.y2 + 4 && a.y2 > b.y1 - 4;
 
@@ -1098,11 +1158,12 @@ function declutterLabels() {
     const w = i.lbl.offsetWidth || 70, h = i.lbl.offsetHeight || 20;
     const { x, y } = i.pt;
     // Try below, above, right, left of the dot; keep the first slot that is on screen and free
+    const r = (dotSizes[i.id] || 12) / 2;
     const slots = [
-      ['', x - w / 2, y + 8],
-      ['pos-above', x - w / 2, y - 8 - h],
-      ['pos-right', x + 10, y - h / 2],
-      ['pos-left', x - 10 - w, y - h / 2]
+      ['', x - w / 2, y + r + 2],
+      ['pos-above', x - w / 2, y - r - 2 - h],
+      ['pos-right', x + r + 4, y - h / 2],
+      ['pos-left', x - r - 4 - w, y - h / 2]
     ];
     const wanted = i.total > 0 || zoom >= 16;
     let chosen = null;
@@ -1484,6 +1545,16 @@ function setupApp() {
 
   document.body.classList.add('on-map');
   document.body.dataset.tab = 'map';
+
+  // Progress: Goal / Impact switch
+  const progressSeg = $('#progressSeg');
+  if (progressSeg) progressSeg.addEventListener('click', e => {
+    const btn = e.target.closest('[data-pane]');
+    if (!btn) return;
+    progressSeg.querySelectorAll('.seg').forEach(b => b.classList.toggle('active', b === btn));
+    $('#pane-goal').hidden = btn.dataset.pane !== 'goal';
+    $('#pane-impact').hidden = btn.dataset.pane !== 'impact';
+  });
 
   // Bottom Dock Tabs
   document.querySelectorAll('.dock-item').forEach(btn => {
