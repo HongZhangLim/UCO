@@ -703,67 +703,42 @@ function renderVendors(filter = currentVendorFilter) {
 
     const vendorRows = locVendors.map(v => {
       const statusClass = (v.status || '').toLowerCase().replace(/\s+/g, '');
-      const cleanTel = cleanPhone(v.contact);
-
+      const detail = [v.contact].filter(Boolean).join(' · ');
       return `
-        <li class="vendor-row" data-vendor-id="${v.id}">
-          <div class="vendor-top">
-            <span class="vendor-name">${escapeHtml(v.name)}</span>
-            <span class="badge-status badge-${statusClass}">${escapeHtml(v.status)}</span>
+        <li class="ios-row vendor-row" data-vendor-id="${v.id}" role="button" tabindex="0">
+          <div class="ios-row-main">
+            <span class="ios-row-title">${escapeHtml(v.name)}</span>
+            <span class="ios-row-status status-${statusClass}">${escapeHtml(v.status)}${detail ? `<i> · ${escapeHtml(detail)}</i>` : ''}</span>
+            ${v.requirement ? `<span class="ios-row-sub">${escapeHtml(v.requirement)}</span>` : ''}
           </div>
-
-          ${v.requirement ? `
-            <div class="vendor-req">
-              <span>${escapeHtml(v.requirement)}</span>
-            </div>
-          ` : ''}
-
-          ${v.contact ? `
-            <div>
-              <a href="tel:${cleanTel}" class="vendor-contact-link">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                </svg>
-                <span>${escapeHtml(v.contact)}</span>
-              </a>
-            </div>
-          ` : ''}
-
-          <div class="vendor-actions">
-            <button type="button" class="btn-mini-log" data-loc-id="${locId}" data-vendor-id="${v.id}">Log Pickup</button>
-            <button type="button" class="btn-mini-edit" data-vendor-id="${v.id}">Edit</button>
-          </div>
+          <button type="button" class="row-log-btn" data-loc-id="${locId}" data-vendor-id="${v.id}" aria-label="Log pickup for ${escapeHtml(v.name)}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
         </li>
       `;
     }).join('');
 
     return `
-      <div class="kk-group-card">
-        <div class="kk-group-header">
-          <div class="kk-title-wrap">
-            <span class="kk-code">${loc.code}</span>
-            ${loc.type === 'faculty' && loc.name !== loc.code ? `<span class="kk-full-name">${escapeHtml(loc.name)}</span>` : ''}
-          </div>
-          <button type="button" class="kk-add-btn" data-loc-id="${locId}">+ Add</button>
-        </div>
-        <ul class="vendor-list">
-          ${vendorRows}
-        </ul>
-      </div>
+      <section class="ios-group">
+        <h3 class="ios-group-title"><span>${loc.code}${loc.type === 'faculty' && loc.name !== loc.code ? ` · ${escapeHtml(loc.name)}` : ''}</span>
+          <button type="button" class="kk-add-btn" data-loc-id="${locId}">Add</button></h3>
+        <ul class="ios-list">${vendorRows}</ul>
+      </section>
     `;
   }).join('');
 
   // Attach dynamic row events
-  vendorsContainer.querySelectorAll('.btn-mini-log').forEach(btn => {
-    btn.addEventListener('click', () => {
+  vendorsContainer.querySelectorAll('.row-log-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
       openSheetWithLocation(btn.dataset.locId, btn.dataset.vendorId);
     });
   });
 
-  vendorsContainer.querySelectorAll('.btn-mini-edit').forEach(btn => {
-    btn.addEventListener('click', () => {
-      openVendorSheet(btn.dataset.vendorId);
-    });
+  vendorsContainer.querySelectorAll('.vendor-row').forEach(row => {
+    const open = () => openVendorSheet(row.dataset.vendorId);
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   });
 
   vendorsContainer.querySelectorAll('.kk-add-btn').forEach(btn => {
@@ -868,51 +843,124 @@ function setVendorStatusChip(status) {
   });
 }
 
-// Minimalist ring gauges for the impact metrics
+// ---- Programme calendar: Week 3 starts Mon 19 Oct 2026; mid-semester break 30 Nov - 6 Dec has no week ----
+const DAY_MS = 86400000;
+const WEEK3_START = new Date('2026-10-19T00:00:00+08:00').getTime();
+const BREAK_START = new Date('2026-11-30T00:00:00+08:00').getTime();
+const BREAK_END = new Date('2026-12-07T00:00:00+08:00').getTime();
+const FIRST_WEEK = 3, LAST_WEEK = 9;
+const WEEKLY_PACE = TARGET_KG / (LAST_WEEK - FIRST_WEEK + 1); // 25 kg per week
+
+function weekOf(ts) {
+  if (ts < WEEK3_START || (ts >= BREAK_START && ts < BREAK_END)) return null;
+  const idx = Math.floor((ts - WEEK3_START) / (7 * DAY_MS));
+  return FIRST_WEEK + idx - (ts >= BREAK_END ? 1 : 0);
+}
+function weekStartMs(n) {
+  const idx = n - FIRST_WEEK + (n >= 9 ? 1 : 0);
+  return WEEK3_START + idx * 7 * DAY_MS;
+}
+function weekRangeLabel(n) {
+  const a = new Date(weekStartMs(n)), b = new Date(weekStartMs(n) + 6 * DAY_MS);
+  const m = d => d.toLocaleDateString('en-GB', { month: 'short' });
+  return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${m(b)}` : `${a.getDate()} ${m(a)} – ${b.getDate()} ${m(b)}`;
+}
+
+// Weight scale: grey (none) -> light -> deep green as the weight gets heavier
+function weightT(kg, max) { return Math.max(0, Math.min(1, kg / (max || 1))); }
+function weightFill(t) { return `rgba(36, 138, 61, ${(0.14 + 0.86 * t).toFixed(2)})`; }
+
+// ---- Gauges ----
 const RING_LEN = 2 * Math.PI * 26;
-function setRing(prefix, frac, pctText) {
+const GOAL_LEN = 2 * Math.PI * 52;
+function setRing(prefix, frac, pctText, len = RING_LEN) {
   const ring = $('#' + prefix + 'Ring');
   const pct = $('#' + prefix + 'Pct');
   if (!ring) return;
   const f = Math.max(0, Math.min(1, frac));
-  ring.style.strokeDasharray = RING_LEN;
-  ring.style.strokeDashoffset = RING_LEN * (1 - f);
-  ring.classList.toggle('done', frac >= 1);
+  ring.style.strokeDasharray = len;
+  ring.style.strokeDashoffset = len * (1 - f);
   if (pct) pct.textContent = pctText;
 }
 function renderImpactGauges(total, imp) {
   const goal = total / TARGET_KG;
+  setRing('goal', goal, `${Math.round(goal * 100)}%`, GOAL_LEN);
+  $('#goalKg').textContent = total.toFixed(2);
+  const delta = total - TARGET_KG;
+  $('#goalDelta').textContent = delta >= 0 ? `${delta.toFixed(2)} kg over goal` : `${(-delta).toFixed(2)} kg to go`;
   setRing('co2', goal, `${Math.round(goal * 100)}%`);
   setRing('bio', imp.bio / 200, `${Math.round((imp.bio / 200) * 100)}%`);
   const pools = imp.waterKl / 2500; // Olympic pool = 2,500 kL
   setRing('water', goal, pools >= 1 ? `${Math.round(pools)}×` : `${Math.round(pools * 100)}%`);
-  const sub = $('#waterSub');
-  if (sub) sub.textContent = pools >= 1 ? `≈ ${Math.round(pools)} Olympic pools` : 'of an Olympic pool';
+  const note = $('#impactNote');
+  if (note) note.textContent = `CO₂e = kg × 2.85 · Biodiesel ring = share of a 200 L drum · Water ring = share of the goal, ≈ ${Math.round(pools)} Olympic pools`;
 }
 
-// Bars: oil collected per 7-day window since the first pickup
+// ---- Weekly bars (Week 3 - Week 9, break excluded) ----
 function renderWeeklyChart() {
   const el = $('#weekChart');
   if (!el) return;
-  if (!records.length) { el.innerHTML = '<div class="week-empty">No pickups yet</div>'; return; }
-  const DAY = 86400000;
-  const first = new Date(Math.min(...records.map(r => r.timestamp)));
-  const start = new Date(first.getFullYear(), first.getMonth(), first.getDate()).getTime();
-  const buckets = [];
+  const totals = {};
+  let lastWeek = LAST_WEEK;
   records.forEach(r => {
-    const i = Math.floor((r.timestamp - start) / (7 * DAY));
-    buckets[i] = (buckets[i] || 0) + r.kg;
+    const n = weekOf(r.timestamp);
+    if (n == null) return;
+    totals[n] = (totals[n] || 0) + r.kg;
+    lastWeek = Math.max(lastWeek, n);
   });
-  const weeks = Array.from({ length: buckets.length }, (_, i) => ({ i, kg: buckets[i] || 0 })).slice(-8);
-  const max = Math.max(...weeks.map(w => w.kg), 1);
-  el.innerHTML = weeks.map((w, idx) => {
-    const label = new Date(start + w.i * 7 * DAY).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
-    const h = w.kg > 0 ? Math.max(6, Math.round((w.kg / max) * 100)) : 3;
-    return `<div class="week-col${idx === weeks.length - 1 ? ' latest' : ''}${w.kg ? '' : ' empty'}">
-      <span class="week-kg">${w.kg ? w.kg.toFixed(1) : '–'}</span>
+  const weeks = [];
+  for (let n = FIRST_WEEK; n <= lastWeek; n++) weeks.push({ n, kg: totals[n] || 0 });
+  const CHART_H = 112;
+  const max = Math.max(...weeks.map(w => w.kg), WEEKLY_PACE * 1.15);
+  const pacePx = Math.round((WEEKLY_PACE / max) * CHART_H);
+  el.innerHTML = `<div class="pace-line" style="bottom:${pacePx + 38}px"></div>` + weeks.map(w => {
+    const h = w.kg > 0 ? Math.max(4, Math.round((w.kg / max) * CHART_H)) : 3;
+    const met = w.kg >= WEEKLY_PACE;
+    return `<div class="week-col${w.kg ? '' : ' empty'}${met ? ' met' : ''}">
+      <span class="week-kg">${w.kg ? w.kg.toFixed(2) : '–'}</span>
       <div class="week-bar" style="height:${h}px"></div>
-      <span class="week-date">${label}</span>
+      <span class="week-label">W${w.n}</span>
+      <span class="week-date">${new Date(weekStartMs(w.n)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
     </div>`;
+  }).join('');
+}
+
+// ---- Records (grouped by week, weight badge on every row) ----
+function renderRecords() {
+  const el = activityListEl;
+  if (!el) return;
+  const sub = $('#recordsSubtitle');
+  const total = records.reduce((s, r) => s + r.kg, 0);
+  if (sub) sub.textContent = `${records.length} pickups · ${total.toFixed(2)} kg`;
+  if (!records.length) { el.innerHTML = '<div class="empty-state">No pickups yet. Tap Log Pickup to add the first one.</div>'; return; }
+
+  const maxPickup = Math.max(...records.map(r => r.kg), 1);
+  const groups = new Map();
+  [...records].sort((a, b) => b.timestamp - a.timestamp).forEach(r => {
+    const n = weekOf(r.timestamp);
+    const key = n == null ? 'other' : n;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  });
+  const keys = [...groups.keys()].sort((a, b) => (a === 'other' ? -1 : b === 'other' ? 1 : b - a));
+  el.innerHTML = keys.map(key => {
+    const rows = groups.get(key);
+    const sum = rows.reduce((s, r) => s + r.kg, 0);
+    const title = key === 'other' ? 'Outside programme weeks' : `Week ${key} · ${weekRangeLabel(key)}`;
+    return `<section class="ios-group">
+      <h3 class="ios-group-title"><span>${title}</span><span>${sum.toFixed(2)} kg</span></h3>
+      <ul class="ios-list">${rows.map(r => {
+        const loc = LOCATIONS_MAP[r.locationId] || { code: r.locationId };
+        const t = weightT(r.kg, maxPickup);
+        const date = new Date(r.timestamp).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+        const stall = r.vendorName ? ` · ${escapeHtml(r.vendorName)}` : '';
+        const note = r.notes && !/^Week \d+ collection$/.test(r.notes) ? ` · ${escapeHtml(r.notes)}` : '';
+        return `<li class="rec-row">
+          <div class="kg-badge${t > 0.5 ? ' strong' : ''}" style="background:${weightFill(t)}"><b>${r.kg.toFixed(2)}</b><small>kg</small></div>
+          <div class="rec-main"><span class="rec-title">${loc.code}${stall}</span><span class="rec-meta">${escapeHtml(r.collector || '')} · ${date}${note}</span></div>
+        </li>`;
+      }).join('')}</ul>
+    </section>`;
   }).join('');
 }
 
@@ -949,59 +997,23 @@ function updateUI() {
 
   lastLocationTotals = locationTotals;
 
-  // Leaderboard
+  // Leaderboard (Colleges tab)
   const sortedLocations = [...UM_LOCATIONS]
     .map(loc => ({ ...loc, total: Math.round((locationTotals[loc.id] || 0) * 100) / 100 }))
     .sort((a, b) => b.total - a.total);
-
   const boardMax = Math.max(...sortedLocations.map(l => l.total), 1);
   leaderboardListEl.innerHTML = sortedLocations
     .filter(l => l.total > 0)
-    .slice(0, 13)
     .map((l, idx) => `
       <li class="board-item">
-        <div class="board-left">
-          <span class="rank-badge">${idx + 1}</span>
-          <span class="board-name">${l.code}</span>
-        </div>
-        <div class="board-track"><div class="board-fill" style="width:${Math.max(4, (l.total / boardMax) * 100)}%"></div></div>
-        <span class="board-kg">${l.total.toFixed(2)} kg</span>
+        <span class="rank-badge">${idx + 1}</span>
+        <span class="board-name">${l.code}</span>
+        <div class="board-track"><div class="board-fill" style="width:${Math.max(4, (l.total / boardMax) * 100)}%;background:${weightFill(weightT(l.total, boardMax))}"></div></div>
+        <span class="board-kg">${l.total.toFixed(2)}<small> kg</small></span>
       </li>
-    `).join('');
+    `).join('') || '<li class="empty-state">No collections yet</li>';
 
-  // Activity List with Vendor Attribution
-  const maxPickup = Math.max(...records.map(r => r.kg), 1);
-  activityListEl.innerHTML = [...records].reverse().slice(0, 15).map(r => {
-    const loc = LOCATIONS_MAP[r.locationId] || { code: r.locationId };
-    const dateStr = new Date(r.timestamp).toLocaleDateString('en-MY', { month: 'short', day: 'numeric' });
-    const vendorLabel = r.vendorName ? ` · ${r.vendorName}` : '';
-    const barPct = Math.max(4, (r.kg / maxPickup) * 100);
-    const tagClass = r.tag === 'Cash Paid' ? 'paid' : r.tag === 'Follow-up Needed' ? 'follow' : 'free';
-
-    return `
-      <li class="activity-item">
-        <div class="activity-detail">
-          <span class="activity-title">${loc.code}${escapeHtml(vendorLabel)} · ${r.kg.toFixed(2)} kg</span>
-          <span class="activity-meta">${escapeHtml(r.collector)} · ${dateStr} ${r.notes ? '· ' + escapeHtml(r.notes) : ''}</span>
-          <div class="pickup-track"><div class="pickup-fill ${tagClass}" style="width:${barPct}%"></div></div>
-        </div>
-        <span class="activity-kg">+${r.kg.toFixed(2)}</span>
-      </li>
-    `;
-  }).join('');
-
-  // Attach Lightbox click handlers
-  activityListEl.querySelectorAll('.activity-thumb[data-photo-id]').forEach(img => {
-    img.addEventListener('click', e => {
-      const recId = e.target.dataset.photoId;
-      const rec = records.find(r => r.id === recId);
-      if (rec && rec.photo) {
-        const loc = LOCATIONS_MAP[rec.locationId] || { code: rec.locationId };
-        const vTag = rec.vendorName ? ` (${rec.vendorName})` : '';
-        openLightbox(rec.photo, `${loc.code}${vTag} — ${rec.kg} kg by ${rec.collector}`);
-      }
-    });
-  });
+  renderRecords();
 
   // Map Markers & Popups Update
   UM_LOCATIONS.forEach(loc => {
@@ -1012,54 +1024,49 @@ function updateUI() {
       if (el) {
         const dot = el.querySelector('.marker-dot');
         const lbl = el.querySelector('.marker-label');
+        const t = weightT(total, Math.max(...Object.values(locationTotals), 1));
         if (total > 0) {
           dot.classList.add('active');
+          dot.style.background = weightFill(Math.max(0.35, t));
           lbl.textContent = `${loc.code} · ${total.toFixed(2)} kg`;
         } else {
           dot.classList.remove('active');
+          dot.style.background = '';
           lbl.textContent = loc.code;
         }
       }
 
-      // Build Leaflet Popup showing Stalls in this KK
+      // Popup: collected weight is the hero
+      const locRecords = records.filter(r => r.locationId === loc.id);
+      const lastTs = locRecords.length ? Math.max(...locRecords.map(r => r.timestamp)) : 0;
+      const lastLabel = lastTs ? new Date(lastTs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+      const metaLine = locRecords.length
+        ? `${locRecords.length} pickup${locRecords.length > 1 ? 's' : ''} · last ${lastLabel}`
+        : 'No pickups yet';
       const locVendors = vendors.filter(v => v.locationId === loc.id);
-      const vendorsHtml = locVendors.length > 0 ? `
-        <ul class="map-popup-vendor-list">
-          ${locVendors.map(v => {
-            const statusClass = (v.status || '').toLowerCase().replace(/\s+/g, '');
-            return `
-              <li class="map-popup-vendor-item">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${escapeHtml(v.name)}</strong>
-                  <span class="badge-status badge-${statusClass}">${escapeHtml(v.status)}</span>
-                </div>
-                ${v.requirement ? `<div style="color:#6B7280;font-size:11px;">${escapeHtml(v.requirement)}</div>` : ''}
-                ${v.contact ? `<a href="tel:${cleanPhone(v.contact)}" class="vendor-contact-link" style="font-size:11px;">📞 ${escapeHtml(v.contact)}</a>` : ''}
-              </li>
-            `;
-          }).join('')}
-        </ul>
-      ` : `
-        <p style="font-size:12px;color:#8E8E93;margin-bottom:8px;">No cafe stalls registered yet.</p>
-      `;
-
-      const popupTitle = loc.type === 'residential' || loc.name === loc.code ? loc.code : `${loc.code} — ${escapeHtml(loc.name)}`;
+      const vendorsHtml = locVendors.length ? `
+        <ul class="pop-stalls">
+          ${locVendors.map(v => `
+            <li><span class="pop-dot dot-${(v.status || '').toLowerCase().replace(/\s+/g, '')}"></span>
+              <span class="pop-stall-name">${escapeHtml(v.name)}</span>
+              <span class="pop-stall-status">${escapeHtml(v.status)}</span></li>`).join('')}
+        </ul>` : '';
+      const fullName = loc.type !== 'residential' && loc.name !== loc.code ? escapeHtml(loc.name) : 'Residential college';
       const popupContent = `
-        <div style="min-width:200px;">
-          <div class="map-popup-title">${popupTitle}</div>
-          <div style="font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px;">
-            ${total.toFixed(2)} kg collected
-          </div>
+        <div class="pop">
+          <div class="pop-eyebrow">${loc.code} · ${fullName}</div>
+          <div class="pop-weight${total > 0 ? '' : ' zero'}"><span>${total.toFixed(2)}</span><small>kg</small></div>
+          <div class="pop-meta">${metaLine}</div>
           ${vendorsHtml}
-          <div class="map-popup-actions">
-            <button type="button" class="btn-popup-log" onclick="window.ucoApp.openLog('${loc.id}')">Log Pickup</button>
-            <button type="button" class="btn-popup-add" onclick="window.ucoApp.openAddVendor('${loc.id}')">+ Add Cafe</button>
+          <div class="pop-actions">
+            <button type="button" class="pop-btn primary" onclick="window.ucoApp.openLog('${loc.id}')">Log pickup</button>
+            <button type="button" class="pop-btn" onclick="window.ucoApp.openAddVendor('${loc.id}')">Add cafe</button>
           </div>
         </div>
       `;
 
       marker.unbindPopup();
-      marker.bindPopup(popupContent, { maxWidth: 260 });
+      marker.bindPopup(popupContent, { maxWidth: 300, minWidth: 250, closeButton: false, className: 'uco-popup' });
     }
   });
   declutterLabels();
@@ -1469,13 +1476,14 @@ function setupApp() {
     statusFilterBar.addEventListener('click', e => {
       const btn = e.target.closest('[data-filter]');
       if (!btn) return;
-      statusFilterBar.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      statusFilterBar.querySelectorAll('.seg').forEach(c => c.classList.remove('active'));
       btn.classList.add('active');
       renderVendors(btn.dataset.filter);
     });
   }
 
   document.body.classList.add('on-map');
+  document.body.dataset.tab = 'map';
 
   // Bottom Dock Tabs
   document.querySelectorAll('.dock-item').forEach(btn => {
@@ -1484,6 +1492,7 @@ function setupApp() {
       document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       document.body.classList.toggle('on-map', btn.dataset.tab === 'tab-map');
+      document.body.dataset.tab = btn.dataset.tab.replace('tab-', '');
       const targetTab = $('#' + btn.dataset.tab);
       if (targetTab) targetTab.classList.add('active');
       if (btn.dataset.tab === 'tab-map' && map) {
