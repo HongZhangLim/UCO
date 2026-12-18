@@ -1,6 +1,6 @@
 # UCO — Universiti Malaya Cooking Oil Tracker
 
-A mobile-first web app built for the 9-student project team tracking a **300.0 kg** used cooking oil recycling drive across Universiti Malaya (KK1–KK13 & Faculty Cafeterias).
+A mobile-first web app built for the 9-student project team tracking a **175.0 kg** used cooking oil recycling drive across Universiti Malaya (KK1–KK13 & Faculty Cafeterias).
 
 ---
 
@@ -28,8 +28,8 @@ To make all 9 teammates permanently share and sync data across their phones in r
 
 ## Key Features
 
-1. **Apple Dynamic Island (Live 300 kg Target):**
-   * Live count-up display (`18.5 / 300.0 kg`), thin gradient progress indicator, and week 8 target pacing.
+1. **Apple Dynamic Island (Live 175 kg Target):**
+   * Live count-up display (`18.5 / 175.0 kg`), thin gradient progress indicator, and week 9 target pacing.
 2. **Interactive Campus Map:**
    * **All 13 Kolej Kediaman (KK1 – KK13)** mapped with verified OpenStreetMap coordinates.
    * **9 Faculty Cafeterias** (Edu Fac, FCSIT, Engineering, Arts, Business, Science, Built Environment, Law, Medicine).
