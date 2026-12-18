@@ -1168,7 +1168,7 @@ function declutterLabels() {
       ['pos-right', x + r + 4, y - h / 2],
       ['pos-left', x - r - 4 - w, y - h / 2]
     ];
-    const wanted = i.total > 0 || zoom >= 16;
+    const wanted = true; // empty pins keep a name label too, but only where there is room (strict pass)
     let chosen = null;
     if (wanted) {
       const fits = ([, x1, y1]) => {
