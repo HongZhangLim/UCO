@@ -43,16 +43,19 @@ const UM_LOCATIONS = [
 const LOCATIONS_MAP = Object.fromEntries(UM_LOCATIONS.map(l => [l.id, l]));
 
 const TEAM_MEMBERS = [
-  'Jitesh',
+  'Ming Dao',
   'Chee Keat',
-  'Mingdao',
   'Norman',
-  'Zayn',
+  'Hong Zhang',
+  'Jitesh',
   'Yong Jiang',
   'Zhi Heng',
   'Zhuo Lin',
   'Ariq'
 ];
+// Old spellings still found in cached or imported records
+const NAME_ALIASES = { mingdao: 'Ming Dao', zayn: 'Hong Zhang' };
+const canonicalName = n => NAME_ALIASES[String(n || '').trim().toLowerCase()] || n;
 
 const TAGS = ['Free Donation', 'Replaced Container', 'Cash Paid', 'Follow-up Needed'];
 
@@ -238,7 +241,7 @@ let currentVendorFilter = 'All';
 let selectedVendorStatus = 'Free';
 let map = null;
 let markers = {};
-let selectedCollector = TEAM_MEMBERS[2]; // Mingdao by default
+let selectedCollector = TEAM_MEMBERS[0]; // Ming Dao by default
 let selectedTag = TAGS[0];
 let currentCompressedPhoto = '';
 let cloudEndpoint = '';
@@ -1019,7 +1022,7 @@ function renderRecords() {
 // UI Metrics & Feeds Update
 function updateUI() {
   // Older cached records may store weight as a string; one bad value must not break the map
-  records.forEach(r => { r.kg = Number(r.kg) || 0; });
+  records.forEach(r => { r.kg = Number(r.kg) || 0; r.collector = canonicalName(r.collector); });
   const total = records.reduce((sum, r) => sum + Number(r.kg), 0);
   const roundedTotal = Math.round(total * 100) / 100;
   const pct = Math.min(100, Math.round((roundedTotal / TARGET_KG) * 1000) / 10);
@@ -1227,6 +1230,12 @@ function initMap() {
   });
 }
 
+// Today's date in the phone's own timezone (toISOString would give yesterday's date before 8 am in Malaysia)
+function localDateStr(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 // Bottom Sheet Open/Close
 function openSheetWithLocation(locationId, vendorId = '') {
   if (locationId) {
@@ -1235,9 +1244,11 @@ function openSheetWithLocation(locationId, vendorId = '') {
   }
   const dateInput = $('#dateInput');
   if (dateInput) {
-    dateInput.value = new Date().toISOString().split('T')[0];
+    dateInput.value = localDateStr();
   }
   clearPhotoInput();
+  weightInput.value = '';
+  notesInput.value = '';
   sheetBackdrop.classList.add('visible');
   logSheet.classList.add('open');
 }
@@ -1248,7 +1259,7 @@ function closeSheet() {
   clearPhotoInput();
   const dateInput = $('#dateInput');
   if (dateInput) {
-    dateInput.value = new Date().toISOString().split('T')[0];
+    dateInput.value = localDateStr();
   }
 }
 
@@ -1337,14 +1348,10 @@ function setupApp() {
     btn.classList.add('selected');
   });
 
-  // Steppers for Pickup Weight
-  document.querySelectorAll('.step-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const step = parseFloat(btn.dataset.step);
-      const cur = parseFloat(weightInput.value) || 0;
-      const next = Math.max(0.1, Math.round((cur + step) * 10) / 10);
-      weightInput.value = next.toFixed(1);
-    });
+  // Weight: always show two decimals once the field loses focus
+  weightInput.addEventListener('blur', () => {
+    const v = parseFloat(weightInput.value);
+    if (v > 0) weightInput.value = (Math.round(v * 100) / 100).toFixed(2);
   });
 
   // Photo Input Handling
@@ -1358,7 +1365,7 @@ function setupApp() {
       photoPreviewImg.src = currentCompressedPhoto;
       photoPrompt.hidden = true;
       photoPreviewBox.hidden = false;
-      showToast('Photo proof attached');
+      showToast('Photo added');
     } catch (err) {
       showToast('Error attaching photo');
       console.error(err);

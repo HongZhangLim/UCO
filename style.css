@@ -1640,3 +1640,24 @@ body:not([data-tab="map"]):not([data-tab="records"]) #openLogBtn { display: none
 .week-chart { height: 262px; }
 .week-bar { max-width: 34px; }
 .goal-card { padding: 22px 22px; }
+
+/* ---- Log pickup sheet: compact weight, camera tile, inline note ---- */
+.stepper-row, .step-btn { display: none; }
+.weight-input-row { justify-content: center; padding: 14px 10px; }
+.weight-input-row input { font-size: 44px; width: 180px; text-align: right; }
+.weight-input-row input::placeholder { color: var(--text-tertiary); }
+.weight-unit { font-size: 18px; font-weight: 600; color: var(--text-secondary); }
+.attach-row { display: flex; gap: 10px; align-items: stretch; }
+.attach-row .photo-dropzone { flex: 0 0 52px; width: 52px; height: 52px; min-height: 52px; border: none; border-radius: 14px;
+  background: var(--fill); color: var(--text-primary); }
+.attach-row .photo-prompt { display: grid; place-items: center; width: 100%; height: 100%; }
+.attach-row .photo-prompt span { display: none; }
+.attach-row .photo-preview-box { position: absolute; inset: 0; }
+.attach-row .photo-preview-box img { width: 100%; height: 100%; object-fit: cover; }
+.attach-row .photo-remove-btn { top: 2px; right: 2px; width: 20px; height: 20px; font-size: 14px; line-height: 20px; z-index: 11; }
+.note-field { flex: 1; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border-radius: 14px;
+  background: var(--fill); color: var(--text-secondary); }
+.note-field input { flex: 1; min-width: 0; border: none; background: transparent; outline: none; font-size: 16px; color: var(--text-primary); padding: 0; }
+.note-field input::placeholder { color: var(--text-secondary); }
+.attach-row .note-field input { background: transparent; border: none; box-shadow: none; padding: 0; height: auto; border-radius: 0; }
+.weight-input-row { padding: 10px; }
