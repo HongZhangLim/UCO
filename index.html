@@ -83,24 +83,42 @@
           <p class="subtitle">Universiti Malaya Used Cooking Oil Initiative</p>
         </div>
 
-        <!-- Academic CS Impact Metrics -->
+        <!-- Impact gauges -->
         <h2 class="sub-heading">Environmental Impact</h2>
         <div class="metrics-grid">
           <div class="metric-card">
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"></circle><circle class="ring-fg" id="co2Ring" cx="32" cy="32" r="26"></circle></svg>
+              <span class="ring-pct" id="co2Pct">0%</span>
+            </div>
             <span class="metric-caption">CO₂e Offset</span>
             <div class="metric-number"><span id="co2Val">0.0</span> <small>kg</small></div>
-            <span class="metric-sub">kg × 2.85 factor</span>
+            <span class="metric-sub" id="co2Sub">of goal</span>
           </div>
           <div class="metric-card">
-            <span class="metric-caption">Biodiesel Yield</span>
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"></circle><circle class="ring-fg" id="bioRing" cx="32" cy="32" r="26"></circle></svg>
+              <span class="ring-pct" id="bioPct">0%</span>
+            </div>
+            <span class="metric-caption">Biodiesel</span>
             <div class="metric-number"><span id="bioVal">0.0</span> <small>L</small></div>
-            <span class="metric-sub">kg × 0.92 conversion</span>
+            <span class="metric-sub" id="bioSub">of a 200 L drum</span>
           </div>
           <div class="metric-card">
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"></circle><circle class="ring-fg" id="waterRing" cx="32" cy="32" r="26"></circle></svg>
+              <span class="ring-pct" id="waterPct">0%</span>
+            </div>
             <span class="metric-caption">Water Protected</span>
             <div class="metric-number"><span id="waterVal">0</span> <small>kL</small></div>
-            <span class="metric-sub">1 kg : 1,000,000 L</span>
+            <span class="metric-sub" id="waterSub"></span>
           </div>
+        </div>
+
+        <!-- Weekly collection -->
+        <h2 class="sub-heading">Weekly Collection</h2>
+        <div class="card week-card">
+          <div class="week-chart" id="weekChart" role="img" aria-label="Oil collected per week"></div>
         </div>
 
         <!-- College Leaderboard -->

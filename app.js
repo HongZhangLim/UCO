@@ -714,7 +714,7 @@ function renderVendors(filter = currentVendorFilter) {
 
           ${v.requirement ? `
             <div class="vendor-req">
-              <span>⚠️ ${escapeHtml(v.requirement)}</span>
+              <span>${escapeHtml(v.requirement)}</span>
             </div>
           ` : ''}
 
@@ -868,6 +868,54 @@ function setVendorStatusChip(status) {
   });
 }
 
+// Minimalist ring gauges for the impact metrics
+const RING_LEN = 2 * Math.PI * 26;
+function setRing(prefix, frac, pctText) {
+  const ring = $('#' + prefix + 'Ring');
+  const pct = $('#' + prefix + 'Pct');
+  if (!ring) return;
+  const f = Math.max(0, Math.min(1, frac));
+  ring.style.strokeDasharray = RING_LEN;
+  ring.style.strokeDashoffset = RING_LEN * (1 - f);
+  ring.classList.toggle('done', frac >= 1);
+  if (pct) pct.textContent = pctText;
+}
+function renderImpactGauges(total, imp) {
+  const goal = total / TARGET_KG;
+  setRing('co2', goal, `${Math.round(goal * 100)}%`);
+  setRing('bio', imp.bio / 200, `${Math.round((imp.bio / 200) * 100)}%`);
+  const pools = imp.waterKl / 2500; // Olympic pool = 2,500 kL
+  setRing('water', goal, pools >= 1 ? `${Math.round(pools)}×` : `${Math.round(pools * 100)}%`);
+  const sub = $('#waterSub');
+  if (sub) sub.textContent = pools >= 1 ? `≈ ${Math.round(pools)} Olympic pools` : 'of an Olympic pool';
+}
+
+// Bars: oil collected per 7-day window since the first pickup
+function renderWeeklyChart() {
+  const el = $('#weekChart');
+  if (!el) return;
+  if (!records.length) { el.innerHTML = '<div class="week-empty">No pickups yet</div>'; return; }
+  const DAY = 86400000;
+  const first = new Date(Math.min(...records.map(r => r.timestamp)));
+  const start = new Date(first.getFullYear(), first.getMonth(), first.getDate()).getTime();
+  const buckets = [];
+  records.forEach(r => {
+    const i = Math.floor((r.timestamp - start) / (7 * DAY));
+    buckets[i] = (buckets[i] || 0) + r.kg;
+  });
+  const weeks = Array.from({ length: buckets.length }, (_, i) => ({ i, kg: buckets[i] || 0 })).slice(-8);
+  const max = Math.max(...weeks.map(w => w.kg), 1);
+  el.innerHTML = weeks.map((w, idx) => {
+    const label = new Date(start + w.i * 7 * DAY).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
+    const h = w.kg > 0 ? Math.max(6, Math.round((w.kg / max) * 100)) : 3;
+    return `<div class="week-col${idx === weeks.length - 1 ? ' latest' : ''}${w.kg ? '' : ' empty'}">
+      <span class="week-kg">${w.kg ? w.kg.toFixed(1) : '–'}</span>
+      <div class="week-bar" style="height:${h}px"></div>
+      <span class="week-date">${label}</span>
+    </div>`;
+  }).join('');
+}
+
 // UI Metrics & Feeds Update
 function updateUI() {
   // Older cached records may store weight as a string; one bad value must not break the map
@@ -889,6 +937,8 @@ function updateUI() {
   co2ValEl.textContent = imp.co2.toFixed(1);
   bioValEl.textContent = imp.bio.toFixed(1);
   waterValEl.textContent = imp.waterKl.toLocaleString();
+  renderImpactGauges(total, imp);
+  renderWeeklyChart();
 
   // Location Totals
   const locationTotals = {};
@@ -897,11 +947,14 @@ function updateUI() {
     locationTotals[r.locationId] = (locationTotals[r.locationId] || 0) + Number(r.kg);
   });
 
+  lastLocationTotals = locationTotals;
+
   // Leaderboard
   const sortedLocations = [...UM_LOCATIONS]
     .map(loc => ({ ...loc, total: Math.round((locationTotals[loc.id] || 0) * 100) / 100 }))
     .sort((a, b) => b.total - a.total);
 
+  const boardMax = Math.max(...sortedLocations.map(l => l.total), 1);
   leaderboardListEl.innerHTML = sortedLocations
     .filter(l => l.total > 0)
     .slice(0, 13)
@@ -911,24 +964,28 @@ function updateUI() {
           <span class="rank-badge">${idx + 1}</span>
           <span class="board-name">${l.code}</span>
         </div>
+        <div class="board-track"><div class="board-fill" style="width:${Math.max(4, (l.total / boardMax) * 100)}%"></div></div>
         <span class="board-kg">${l.total.toFixed(2)} kg</span>
       </li>
     `).join('');
 
   // Activity List with Vendor Attribution
+  const maxPickup = Math.max(...records.map(r => r.kg), 1);
   activityListEl.innerHTML = [...records].reverse().slice(0, 15).map(r => {
     const loc = LOCATIONS_MAP[r.locationId] || { code: r.locationId };
     const dateStr = new Date(r.timestamp).toLocaleDateString('en-MY', { month: 'short', day: 'numeric' });
     const vendorLabel = r.vendorName ? ` · ${r.vendorName}` : '';
+    const barPct = Math.max(4, (r.kg / maxPickup) * 100);
+    const tagClass = r.tag === 'Cash Paid' ? 'paid' : r.tag === 'Follow-up Needed' ? 'follow' : 'free';
 
     return `
       <li class="activity-item">
         <div class="activity-detail">
           <span class="activity-title">${loc.code}${escapeHtml(vendorLabel)} · ${r.kg.toFixed(2)} kg</span>
           <span class="activity-meta">${escapeHtml(r.collector)} · ${dateStr} ${r.notes ? '· ' + escapeHtml(r.notes) : ''}</span>
+          <div class="pickup-track"><div class="pickup-fill ${tagClass}" style="width:${barPct}%"></div></div>
         </div>
         <span class="activity-kg">+${r.kg.toFixed(2)}</span>
-        <button type="button" class="activity-delete-btn" data-delete-id="${r.id}" title="Delete record" aria-label="Delete record">×</button>
       </li>
     `;
   }).join('');
@@ -946,33 +1003,6 @@ function updateUI() {
     });
   });
 
-  // Attach Record Delete handlers with Security PIN protection
-  activityListEl.querySelectorAll('.activity-delete-btn').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const recId = btn.dataset.deleteId;
-      const rec = records.find(r => r.id === recId);
-      if (!rec) return;
-      const loc = LOCATIONS_MAP[rec.locationId] || { code: rec.locationId };
-      const stallLabel = rec.vendorName ? ` (${rec.vendorName})` : '';
-
-      const inputPin = prompt(`Security PIN Required:\nEnter Team PIN to delete ${rec.kg} kg at ${loc.code}${stallLabel}:`);
-      if (inputPin === null) return;
-
-      const expectedPin = DEFAULT_PIN;
-      if (inputPin.trim() !== expectedPin) {
-        showToast('Incorrect PIN — deletion cancelled');
-        return;
-      }
-
-      records = records.filter(r => r.id !== recId);
-      saveRecordsStorage();
-      updateUI();
-      deleteInCloud('record', recId, inputPin.trim());
-      showToast('Pickup record deleted');
-    });
-  });
-
   // Map Markers & Popups Update
   UM_LOCATIONS.forEach(loc => {
     const total = locationTotals[loc.id] || 0;
@@ -984,7 +1014,7 @@ function updateUI() {
         const lbl = el.querySelector('.marker-label');
         if (total > 0) {
           dot.classList.add('active');
-          lbl.textContent = `${loc.code} · ${total.toFixed(2)}kg`;
+          lbl.textContent = `${loc.code} · ${total.toFixed(2)} kg`;
         } else {
           dot.classList.remove('active');
           lbl.textContent = loc.code;
@@ -1003,7 +1033,7 @@ function updateUI() {
                   <strong>${escapeHtml(v.name)}</strong>
                   <span class="badge-status badge-${statusClass}">${escapeHtml(v.status)}</span>
                 </div>
-                ${v.requirement ? `<div style="color:#6B7280;font-size:11px;">⚠️ ${escapeHtml(v.requirement)}</div>` : ''}
+                ${v.requirement ? `<div style="color:#6B7280;font-size:11px;">${escapeHtml(v.requirement)}</div>` : ''}
                 ${v.contact ? `<a href="tel:${cleanPhone(v.contact)}" class="vendor-contact-link" style="font-size:11px;">📞 ${escapeHtml(v.contact)}</a>` : ''}
               </li>
             `;
@@ -1032,6 +1062,67 @@ function updateUI() {
       marker.bindPopup(popupContent, { maxWidth: 260 });
     }
   });
+  declutterLabels();
+}
+
+// Hide map labels that would overlap each other. Dots always stay visible; labels are
+// placed in priority order (most oil collected first) and dropped if they collide.
+let lastLocationTotals = {};
+function declutterLabels() {
+  if (!map) return;
+  const zoom = map.getZoom();
+  const items = UM_LOCATIONS.map(loc => {
+    const m = markers[loc.id];
+    const el = m && m.getElement();
+    if (!el) return null;
+    const lbl = el.querySelector('.marker-label');
+    if (!lbl) return null;
+    const pt = map.latLngToContainerPoint(m.getLatLng());
+    return { lbl, pt, total: lastLocationTotals[loc.id] || 0 };
+  }).filter(Boolean);
+
+  // Every dot is an obstacle (for labels of OTHER pins); owner stops a label colliding with its own dot
+  const placed = items.map((i, idx) => ({ owner: idx, x1: i.pt.x - 9, y1: i.pt.y - 9, x2: i.pt.x + 9, y2: i.pt.y + 9 }));
+  items.forEach((i, idx) => { i.idx = idx; });
+  const hit = (a, b) => a.x1 < b.x2 + 4 && a.x2 > b.x1 - 4 && a.y1 < b.y2 + 4 && a.y2 > b.y1 - 4;
+
+  const size = map.getSize();
+  items.sort((a, b) => b.total - a.total).forEach(i => {
+    const w = i.lbl.offsetWidth || 70, h = i.lbl.offsetHeight || 20;
+    const { x, y } = i.pt;
+    // Try below, above, right, left of the dot; keep the first slot that is on screen and free
+    const slots = [
+      ['', x - w / 2, y + 8],
+      ['pos-above', x - w / 2, y - 8 - h],
+      ['pos-right', x + 10, y - h / 2],
+      ['pos-left', x - 10 - w, y - h / 2]
+    ];
+    const wanted = i.total > 0 || zoom >= 16;
+    let chosen = null;
+    if (wanted) {
+      const fits = ([, x1, y1]) => {
+        const rect = { owner: i.idx, x1, y1, x2: x1 + w, y2: y1 + h };
+        const onScreen = rect.x1 > 6 && rect.x2 < size.x - 6 && rect.y1 > 96 && rect.y2 < size.y - 96;
+        return onScreen ? rect : null;
+      };
+      // Pass 1: clear of every other dot and label. Pass 2 (labels with oil only): clear of other labels,
+      // allowed to sit near a neighbouring dot, so a collected weight is never left unlabelled.
+      for (const pass of i.total > 0 ? [1, 2] : [1]) {
+        for (const slot of slots) {
+          const rect = fits(slot);
+          const blockers = pass === 1 ? placed : placed.filter(p => p.isLabel);
+          if (rect && !blockers.some(p => p.owner !== i.idx && hit(rect, p))) { chosen = { cls: slot[0], rect }; break; }
+        }
+        if (chosen) break;
+      }
+    }
+    i.lbl.classList.remove('pos-above', 'pos-right', 'pos-left');
+    i.lbl.classList.toggle('is-hidden', !chosen);
+    if (chosen) {
+      if (chosen.cls) i.lbl.classList.add(chosen.cls);
+      placed.push({ ...chosen.rect, isLabel: true });
+    }
+  });
 }
 
 // Leaflet Map Init
@@ -1042,11 +1133,14 @@ function initMap() {
     attributionControl: true
   }).setView(center, 15);
 
-  // Keyless, 100% Free OSM Humanitarian Pastel Tiles (No API key, No Watermark)
-  L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors',
+  // Clean, light, minimalist basemap (CARTO Positron: white land, soft grey roads; keyless)
+  // Standard OSM tiles (keyless), colour-graded to a pale minimalist look in CSS (.leaflet-tile-pane)
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap',
     maxZoom: 19
   }).addTo(map);
+  map.attributionControl.setPrefix(false);
+  map.on('zoomend moveend', declutterLabels);
 
   // Add markers for all UM Locations
   UM_LOCATIONS.forEach(loc => {
@@ -1381,12 +1475,15 @@ function setupApp() {
     });
   }
 
+  document.body.classList.add('on-map');
+
   // Bottom Dock Tabs
   document.querySelectorAll('.dock-item').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.dock-item').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
+      document.body.classList.toggle('on-map', btn.dataset.tab === 'tab-map');
       const targetTab = $('#' + btn.dataset.tab);
       if (targetTab) targetTab.classList.add('active');
       if (btn.dataset.tab === 'tab-map' && map) {

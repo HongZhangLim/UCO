@@ -1267,3 +1267,144 @@ main {
   transform: translateX(-50%) translateY(0);
   transition: opacity 200ms ease, transform 200ms var(--spring);
 }
+
+
+/* ==========================================================================
+   Design pass: Apple-style materials, spacing and map clarity
+   ========================================================================== */
+body, .board-kg, .activity-kg, .activity-title, .island-top, .island-meta, .marker-label {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Light, quiet map canvas */
+#map { background: #F5F5F7; }
+.leaflet-container { background: #F5F5F7; font-family: inherit; }
+.leaflet-control-attribution {
+  font-size: 9px !important;
+  background: rgba(255, 255, 255, 0.7) !important;
+  border-radius: 6px 0 0 0;
+  color: var(--text-secondary);
+}
+.leaflet-control-attribution a { color: var(--text-secondary) !important; }
+
+/* Map pins: small dot + a compact pill label that fades when it would collide */
+.map-marker-pin { transition: none; }
+.marker-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #FFFFFF;
+  background: #AEAEB2;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.marker-dot.active { background: var(--green); width: 14px; height: 14px; }
+.marker-label {
+  margin-top: 3px;
+  padding: 2px 7px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: opacity 150ms ease;
+}
+.marker-label.is-hidden { opacity: 0; pointer-events: none; }
+
+/* Scroll tabs: clear the floating button + dock, with a soft scroll-edge fade */
+.scroll-content {
+  padding: calc(var(--safe-top) + 118px) 16px calc(var(--safe-bottom) + 200px);
+}
+.section-header { margin-bottom: 18px; }
+.section-header h1 { font-size: 30px; line-height: 1.1; }
+.section-header .subtitle { font-size: 14px; margin-top: 4px; }
+body::after {
+  content: '';
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: calc(var(--safe-bottom) + 150px);
+  background: linear-gradient(to bottom, rgba(242, 242, 247, 0), var(--bg) 78%);
+  pointer-events: none;
+  z-index: 700;
+}
+body.on-map::after { display: none; }
+
+/* Materials: heavier dock, lighter chips */
+#bottomDock {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+}
+.action-pill { bottom: calc(var(--safe-bottom) + 82px); }
+
+/* Text hierarchy and rhythm */
+.sub-heading { margin: 26px 0 10px 4px; font-size: 12.5px; }
+.board-item { padding: 13px 16px; }
+.vendor-req { line-height: 1.4; }
+.activity-title { font-size: 15px; font-weight: 600; }
+.activity-meta { font-size: 12.5px; color: var(--text-secondary); }
+
+/* Colour-grade OSM into a pale, Google-Maps-like minimalist basemap */
+.leaflet-tile-pane {
+  filter: grayscale(0.85) brightness(1.1) contrast(0.82) saturate(0.7);
+}
+
+/* Labels are positioned from the dot centre so they can flip below / above / right / left */
+.marker-label {
+  position: absolute;
+  left: 30px;
+  top: 8px;
+  margin: 0;
+  white-space: nowrap;
+  transform: translate(-50%, 8px);
+}
+.marker-label.pos-above { transform: translate(-50%, calc(-100% - 8px)); }
+.marker-label.pos-right { transform: translate(10px, -50%); }
+.marker-label.pos-left { transform: translate(calc(-100% - 10px), -50%); }
+
+/* Paler grade so roads and buildings recede behind pins */
+.leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.2) contrast(0.7);
+}
+
+/* ---- Overview: ring gauges, weekly bars, proportional weight bars ---- */
+.metric-card { align-items: center; text-align: center; gap: 2px; padding: 14px 8px 12px; }
+.ring-wrap { position: relative; width: 64px; height: 64px; margin-bottom: 6px; }
+.ring { width: 64px; height: 64px; transform: rotate(-90deg); }
+.ring-bg, .ring-fg { fill: none; stroke-width: 6; }
+.ring-bg { stroke: rgba(0, 0, 0, 0.06); }
+.ring-fg { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 163.4; stroke-dashoffset: 163.4;
+  transition: stroke-dashoffset 700ms var(--spring); }
+.ring-fg.done { stroke: var(--green); }
+#bioRing { stroke: var(--blue); }
+.ring-pct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 700; letter-spacing: -0.02em; }
+.metric-number { font-size: 19px; }
+.metric-sub { font-size: 11px; min-height: 14px; }
+
+.week-card { padding: 16px 12px 12px; }
+.week-chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 150px; }
+.week-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.week-bar { width: 100%; max-width: 28px; border-radius: 8px; background: rgba(217, 119, 6, 0.28);
+  transition: height 600ms var(--spring); }
+.week-col.latest .week-bar { background: var(--accent); }
+.week-col.empty .week-bar { background: rgba(0, 0, 0, 0.08); }
+.week-kg { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.week-col.empty .week-kg { color: var(--text-tertiary); }
+.week-date { font-size: 10.5px; color: var(--text-secondary); white-space: nowrap; }
+.week-empty { margin: auto; color: var(--text-secondary); font-size: 13px; }
+
+.board-item { gap: 12px; }
+.board-left { display: flex; align-items: center; gap: 10px; min-width: 64px; }
+.board-track { flex: 1; height: 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.06); overflow: hidden; }
+.board-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 600ms var(--spring); }
+.board-kg { min-width: 74px; text-align: right; }
+
+.activity-detail { flex: 1; min-width: 0; }
+.pickup-track { margin-top: 7px; height: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.06); overflow: hidden; }
+.pickup-fill { height: 100%; border-radius: 999px; background: var(--green); }
+.pickup-fill.paid { background: var(--accent); }
+.pickup-fill.follow { background: var(--blue); }
