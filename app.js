@@ -886,7 +886,7 @@ function setGoalRing(frac, pctText) {
   if (pct) pct.textContent = pctText;
 }
 // One row of icons: `count` can be fractional (the last icon is clipped to the remainder)
-function pictoHtml(symbol, count, w, h, max = 120, minFrac = 0.04) {
+function pictoHtml(symbol, count, w, h, max = 120, minFrac = 0.15) {
   const full = Math.min(Math.floor(count), max);
   const frac = count - Math.floor(count);
   let html = '';
@@ -904,7 +904,7 @@ function renderImpactGauges(total, imp) {
       const ts = records.map(r => r.timestamp);
       const fmt = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       const w1 = weekOf(Math.min(...ts)), w2 = weekOf(Math.max(...ts));
-      sub.textContent = `${w1 != null && w2 != null ? `Weeks ${w1}–${w2} · ` : ''}${fmt(Math.min(...ts))} – ${fmt(Math.max(...ts))} ${new Date(Math.max(...ts)).getFullYear()}`;
+      sub.textContent = `${w1 != null && w2 != null ? (w1 === w2 ? `Week ${w1} · ` : `Weeks ${w1}–${w2} · `) : ''}${fmt(Math.min(...ts))} – ${fmt(Math.max(...ts))} ${new Date(Math.max(...ts)).getFullYear()}`;
     } else sub.textContent = 'No pickups yet';
   }
   const goal = total / TARGET_KG;
@@ -962,6 +962,7 @@ function renderWeeklyChart() {
 function renderDonut(list, total) {
   const svg = $('#donutSvg'), legend = $('#donutLegend');
   if (!svg || !legend) return;
+  const card = svg.closest('.donut-card'); if (card) card.hidden = !list.length;
   $('#donutTotal').textContent = total.toFixed(2);
   const R = 46, C = 2 * Math.PI * R, GAP = 2.5;
   let offset = 0;

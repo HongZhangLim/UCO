@@ -1661,3 +1661,5 @@ body:not([data-tab="map"]):not([data-tab="records"]) #openLogBtn { display: none
 .note-field input::placeholder { color: var(--text-secondary); }
 .attach-row .note-field input { background: transparent; border: none; box-shadow: none; padding: 0; height: auto; border-radius: 0; }
 .weight-input-row { padding: 10px; }
+
+.donut-card[hidden] { display: none; }
