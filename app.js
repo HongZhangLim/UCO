@@ -223,33 +223,8 @@ const DEFAULT_VENDORS = [
   }
 ];
 
-// Initial Seed Pickup Records (Including Week 3 collections)
-const DEFAULT_RECORDS = [
-  {
-    id: 'rec-20261023-kk5',
-    locationId: 'kk5',
-    vendorId: 'v-kk5-1',
-    vendorName: 'Shawarma',
-    kg: 5.0,
-    collector: 'Mingdao',
-    tag: 'Free Donation',
-    notes: 'Week 3 collection',
-    photo: '',
-    timestamp: 1792728000000
-  },
-  {
-    id: 'rec-20261023-kk6',
-    locationId: 'kk6',
-    vendorId: 'v-kk6-3',
-    vendorName: 'Ayam Gunting',
-    kg: 5.0,
-    collector: 'Mingdao',
-    tag: 'Free Donation',
-    notes: 'Week 3 collection',
-    photo: '',
-    timestamp: 1792731600000
-  }
-];
+// No built-in pickup records: the shared database is the single source of truth.
+const DEFAULT_RECORDS = [];
 
 // Pure CS Environmental Impact Calculations
 const calcImpact = kg => ({
@@ -1274,7 +1249,7 @@ function setupApp() {
       locationId: locId,
       vendorId: vId || null,
       vendorName: vObj ? vObj.name : '',
-      kg: Math.round(kg * 10) / 10,
+      kg: Math.round(kg * 100) / 100,
       collector: selectedCollector,
       tag: selectedTag,
       notes: notesInput.value.trim(),

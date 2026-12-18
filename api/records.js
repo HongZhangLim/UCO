@@ -93,7 +93,7 @@ export default async function handler(req, res) {
         locationId: String(body.locationId),
         vendorId: body.vendorId || null,
         vendorName: body.vendorName || '',
-        kg: Math.round(kgNum * 10) / 10,
+        kg: Math.round(kgNum * 100) / 100,
         collector: body.collector || '',
         tag: body.tag || '',
         notes: body.notes || '',
