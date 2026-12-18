@@ -9,8 +9,6 @@
 const TARGET_KG = 175.0;
 const STORAGE_KEY = 'uco.records.v2';
 const VENDORS_STORAGE_KEY = 'uco.vendors.v2';
-const ENDPOINT_KEY = 'uco.cloud_endpoint';
-const PIN_KEY = 'uco.admin_pin';
 const DEFAULT_PIN = '2026';
 
 // 100% Verified UM Campus Coordinates (OpenStreetMap)
@@ -309,8 +307,6 @@ const closeLightboxBtn = $('#closeLightboxBtn');
 const syncDot = $('.sync-dot');
 const syncLabel = $('#syncLabel');
 const syncStatusBadge = $('#syncStatusBadge');
-const cloudEndpointInput = $('#cloudEndpointInput');
-const saveEndpointBtn = $('#saveEndpointBtn');
 const toastEl = $('#toastMessage');
 
 // Toast Feedback Capsule
@@ -349,11 +345,7 @@ function initStorage() {
     ? window.location.origin + '/api/records'
     : '';
 
-  cloudEndpoint = localStorage.getItem(ENDPOINT_KEY) || autoEndpoint;
-  if (cloudEndpointInput) cloudEndpointInput.value = cloudEndpoint;
-
-  const adminPinInput = $('#adminPinInput');
-  if (adminPinInput) adminPinInput.value = localStorage.getItem(PIN_KEY) || '';
+  cloudEndpoint = autoEndpoint;
 
   // Load Pickup Records
   try {
@@ -967,7 +959,7 @@ function updateUI() {
       const inputPin = prompt(`Security PIN Required:\nEnter Team PIN to delete ${rec.kg} kg at ${loc.code}${stallLabel}:`);
       if (inputPin === null) return;
 
-      const expectedPin = localStorage.getItem(PIN_KEY) || DEFAULT_PIN;
+      const expectedPin = DEFAULT_PIN;
       if (inputPin.trim() !== expectedPin) {
         showToast('Incorrect PIN — deletion cancelled');
         return;
@@ -1358,7 +1350,7 @@ function setupApp() {
       const inputPin = prompt(`Security PIN Required:\nEnter Team PIN to delete stall "${toDelete ? toDelete.name : ''}":`);
       if (inputPin === null) return;
 
-      const expectedPin = localStorage.getItem(PIN_KEY) || DEFAULT_PIN;
+      const expectedPin = DEFAULT_PIN;
       if (inputPin.trim() !== expectedPin) {
         showToast('Incorrect PIN — deletion cancelled');
         return;
@@ -1402,33 +1394,6 @@ function setupApp() {
       }
     });
   });
-
-  // Save Cloud Endpoint URL
-  if (saveEndpointBtn) {
-    saveEndpointBtn.addEventListener('click', () => {
-      const url = cloudEndpointInput.value.trim();
-      cloudEndpoint = url;
-      localStorage.setItem(ENDPOINT_KEY, url);
-      showToast(url ? 'Sync URL saved' : 'Sync URL cleared');
-      syncWithCloud();
-    });
-  }
-
-  // Save Team Security PIN
-  const savePinBtn = $('#savePinBtn');
-  const adminPinInput = $('#adminPinInput');
-  if (savePinBtn) {
-    savePinBtn.addEventListener('click', () => {
-      const pin = adminPinInput.value.trim();
-      if (pin) {
-        localStorage.setItem(PIN_KEY, pin);
-        showToast('Team PIN saved');
-      } else {
-        localStorage.removeItem(PIN_KEY);
-        showToast('Team PIN reset to default (2026)');
-      }
-    });
-  }
 
   // GPS Locate Button
   $('#locateBtn').addEventListener('click', () => {
